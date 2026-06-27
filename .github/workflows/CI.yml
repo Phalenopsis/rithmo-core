@@ -6,6 +6,10 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+  packages: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -19,8 +23,17 @@ jobs:
           java-version: 21
           cache: maven
 
-      - name: Tests
+          # Generates ~/.m2/settings.xml for GitHub Packages
+          server-id: github
+          server-username: GITHUB_ACTOR
+          server-password: GITHUB_TOKEN
+
+      - name: Verify
         run: mvn -B verify
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Spotless check
         run: mvn -B spotless:check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
