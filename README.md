@@ -1,17 +1,33 @@
-# Rithmo Core
-
-## Overview
+# Rithmomachie — Core
 
 `rithmo-core` is the orchestration layer of the Rithmomachia project.
 
-It manages the full lifecycle of a game, including:
+While **rithmo-engine** computes the game rules, the core manages the complete lifecycle of a game by applying those rules to immutable game states.
 
-* Turn sequencing & Multi-phase flow (Pre-capture → Move → Post-capture)
-* Player decision mapping (from UUIDs to technical Actions)
-* Interaction between the Engine and Game State
-* Immutable state management
+It is **UI-agnostic**, **framework-independent**, and follows a Clean Architecture approach.
 
-It is **UI-agnostic**, **framework-independent**, and strictly follows a Clean Architecture pattern.
+---
+
+# ⚙️ rithmo-core
+
+The core is responsible for:
+
+* Turn sequencing and multi-phase flow
+* Player decision processing
+* Game state evolution
+* Capture resolution
+* Victory resolution
+* Coordination between repositories and the rule engine
+
+Unlike the engine, the core is **stateful** and represents the orchestration layer of a complete game.
+
+### Key characteristics
+
+* Immutable game states
+* Deterministic orchestration
+* Built on top of **rithmo-engine**
+* Framework-independent
+* Designed for multiplayer, AI and UI integration
 
 ---
 
@@ -21,9 +37,31 @@ It is **UI-agnostic**, **framework-independent**, and strictly follows a Clean A
 UI (DTOs) ↔ GameFacade ↔ Core (Domain) ↔ Engine (Rules)
 ```
 
-* `rithmo-engine` → Pure game rules (stateless computations)
-* `rithmo-core` → Game orchestration (this module)
-* `rithmo-persistence` → SPI interfaces for saving games and pending actions
+The project is intentionally split into independent modules.
+
+## rithmo-engine
+
+Computes:
+
+* legal moves
+* captures
+* victory opportunities
+* mathematical progressions
+
+The engine never mutates the game state.
+
+## rithmo-core
+
+Responsible for:
+
+* game lifecycle
+* turn progression
+* move application
+* capture application
+* victory resolution
+* interaction with repositories
+
+The core delegates every rule computation to the engine.
 
 ---
 
@@ -31,13 +69,15 @@ UI (DTOs) ↔ GameFacade ↔ Core (Domain) ↔ Engine (Rules)
 
 ## GameFacade
 
-Main entry point. It acts as a **Boundary** between the UI and the Domain.
+Main entry point.
 
-It:
+Acts as the boundary between external applications and the domain model.
 
-* Converts internal `TurnOption` into `PlayerOptionDTO`
-* Manages repository interactions
-* Handles dynamic `TurnProcessor` configuration (variants/rules)
+Responsibilities include:
+
+* converting internal options into DTOs
+* repository interactions
+* configuring the game according to selected variants
 
 ---
 
@@ -45,22 +85,23 @@ It:
 
 Central orchestrator.
 
-A **pure function** transforming a `TurnState` into the next one from a `TurnAction`.
+A pure transformation from one immutable `TurnState` to the next.
 
-It:
+Responsibilities:
 
-* Prevents invalid phase skipping
-* Automatically advances through hidden phases (such as `START`)
+* enforcing turn phases
+* applying player actions
+* automatically progressing through hidden phases
 
 ---
 
 ## TurnState & TurnPhase
 
-Immutable snapshots.
-
 ### TurnPhase
 
-Defines where the game currently is:
+Represents the current step of a turn.
+
+Examples include:
 
 * `PRE_CAPTURE`
 * `MOVE`
@@ -69,32 +110,32 @@ Defines where the game currently is:
 
 ### TurnState
 
-Contains:
+Immutable snapshot containing:
 
-* Current `GameState`
-* Current player
-* Available legal choices
+* current `GameState`
+* current player
+* available legal options
 
 ---
 
 ## ActionApplier
 
-The mutation bridge.
+Bridge responsible for applying validated actions to immutable game states.
 
-Delegates board transformations to specialized appliers such as:
+Current implementations include:
 
 * `MoveApplier`
 * `CaptureApplier`
 
 ---
 
-# 🧩 Type Safety: Sealed Hierarchies
+# 🧩 Type Safety
 
-The project leverages Java 21 **sealed interfaces** to guarantee exhaustive handling during turn processing.
+The project makes extensive use of Java 21 sealed hierarchies to guarantee exhaustive handling.
 
 ## TurnOption
 
-Legal choices exposed to the UI.
+Represents legal choices exposed to the player.
 
 Examples:
 
@@ -103,156 +144,186 @@ Examples:
 
 ## TurnAction
 
-Concrete player decisions returned to the Core.
+Represents the player's actual decision.
 
 Examples:
 
 * `MoveAction`
 * `PreCaptureAction`
 
-**Benefit:** exhaustive pattern matching ensures every legal action is handled by the compiler.
+This design allows exhaustive pattern matching and compile-time safety.
 
 ---
 
-# 🧠 Architecture Rules (Critical)
+# 🧠 Design Principles
 
-## 1. Engine = Pure Query Only
+## Engine = Pure Query
 
-The Engine answers:
+The engine answers:
 
-> “What is legal?”
+> What is legal?
 
 It computes:
 
-* Moves
-* Captures
-* Victory conditions
+* movements
+* captures
+* victories
 
-It must never:
+It never:
 
-* Mutate state
-* Know about turn phases
-
----
-
-## 2. Core = Orchestration Only
-
-The Core answers:
-
-> “What happens next?”
-
-It must never:
-
-* Reimplement movement logic
-* Reimplement capture rules
+* mutates state
+* manages turns
+* knows the game flow
 
 ---
 
-## 3. Persistence = SPI-Based
+## Core = Orchestration
 
-The Core defines:
+The core answers:
 
-* `GameRepository`
-* `OptionRepository`
+> What happens next?
 
-Implementations belong to infrastructure layers:
+It applies:
+
+* moves
+* captures
+* victories
+* turn progression
+
+It never reimplements the engine's algorithms.
+
+---
+
+## Persistence = SPI
+
+The core defines repository interfaces only.
+
+Implementations belong to infrastructure modules such as:
 
 * SQL
 * Redis
-* In-memory
-* etc.
+* In-memory repositories
+* Custom persistence layers
 
 ---
 
-# 🛠️ Development Environment
+# 🚧 Project Status
 
-## Git Hooks
+Current features include:
 
-This project uses a local `pre-commit` hook to enforce code hygiene before every commit.
+* ✅ Complete turn orchestration
+* ✅ Immutable game state management
+* ✅ Movement execution
+* ✅ Capture resolution
+* ✅ Victory handling
+* ✅ Engine integration
+* ✅ Repository abstraction
 
-The hook automatically:
-
-* Runs the Spotless formatter
-* Rejects commits containing accidental `TestDebugger` usage
-* Ensures formatting consistency across the codebase
-
-Enable hooks after cloning:
-
-```bash
-git config core.hooksPath .githooks
-```
+Future work focuses on API stabilization and additional gameplay variants.
 
 ---
 
-## Code Formatting
+# 🛠️ Development
 
-This project uses Spotless with Google Java Format.
+Development documentation has been moved to dedicated documents.
 
-Formatting is enforced automatically through the pre-commit hook.
+See:
 
-### Manual formatting
+* [doc/contributing.md](doc/contributing.md)
+* [doc/release.md](doc/release.md)
 
-Format the whole project:
+---
+
+# 🚀 Continuous Integration
+
+GitHub Actions automatically validates:
+
+* every pull request targeting `main`
+* every push to `main`
+
+The CI pipeline performs:
+
+* project compilation
+* `mvn verify`
+* `spotless:check`
+
+---
+
+# 🚀 Continuous Delivery
+
+Official releases are triggered by pushing a version tag (`vX.Y.Z`).
+
+Before publishing, the release pipeline verifies:
+
+* version consistency
+* `CHANGELOG.md`
+* project build
+* tests
+* formatting
+
+Successful releases are automatically published to GitHub Packages.
+
+See [doc/release.md](doc/release.md) for the complete release process.
+
+---
+
+# 🧹 Code Formatting
+
+This project uses Spotless together with Google Java Format.
+
+Format the project:
 
 ```bash
 mvn spotless:apply
 ```
 
-Validate formatting without modifying files:
+Validate formatting:
 
 ```bash
 mvn spotless:check
 ```
 
----
-
-### Formatter Rules
-
-The formatter automatically handles:
-
-* Import ordering
-* Removal of unused imports
-* Indentation normalization
-* Empty-line cleanup
-* Standardized Java formatting
-
----
-
-### Preserving intentional formatting
-
-Some test assertions use visual indentation to express decision trees.
-
-For these rare cases, formatting can be locally disabled:
+Intentional formatting in tests may be preserved using:
 
 ```java
 // spotless:off
-StatusDTOAssertion.from(nextStatus)
-        .status()
-            .isInPostCapturePhase()
-        .decisions()
-            .canCaptureInOneDecision("WT12(2,1)")
-            .hasCaptureCiblesFor("BC4(1,2)", "WT12(2,1)")
-            .cannotCaptureWith("BC8(1,0)", "WT12(2,1)");
+...
 // spotless:on
 ```
-
-Use this sparingly and only when formatting carries semantic readability.
 
 ---
 
 # 🚀 Getting Started
 
-Instantiate the `GameFacade` with repository implementations:
+Instantiate a `GameFacade` using repository implementations:
 
 ```java
-GameFacade rithmo = new GameFacade(gameRepo, optionRepo);
-GameStatusDTO status = rithmo.startGame(options, board);
+GameFacade facade = new GameFacade(gameRepository, optionRepository);
+
+GameStatusDTO status = facade.startGame(options, board);
 ```
+
+---
+
+# 📜 Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+# 🎯 Project Goals
+
+The purpose of this project is to provide a reusable orchestration layer for Rithmomachia while keeping a strict separation between game rules and game lifecycle.
+
+The project aims to:
+
+* provide a reusable backend
+* expose a clean public API
+* remain deterministic and fully testable
+* simplify integration with UI, AI and network layers
 
 ---
 
 # 📄 License
 
-TBD
-
-
+See the project license for usage terms.
